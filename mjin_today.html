@@ -7,9 +7,10 @@
     <title>mjin Daily Manager</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=21">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
     <script>
         // 화면이 그려지기 전에 저장된 테마를 적용합니다. 저장값이 없으면 기기 설정을 따릅니다.
         (function () {
@@ -22,6 +23,14 @@
 
 <body>
     <div class="app">
+        <div id="hello" class="hello">
+            <div class="brand">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE033"/><stop offset="1" stop-color="#FF9F45"/></linearGradient></defs><path fill="#FFE99A" d="M4 21a12 12 0 0124 0z"/><path fill="url(#sun)" d="M9 21a7.5 7.5 0 0115 0z"/><path fill="none" stroke="#FF9F45" stroke-width="2.5" stroke-linecap="round" d="M5 26h22"/></svg>
+                <span>mjin</span>
+                <button class="btn-text" onclick="openSay()">문구 바꾸기</button>
+            </div>
+            <p class="hello-text"><span id="hello-line"></span><span id="hello-say"></span></p>
+        </div>
         <header class="app-header">
             <div id="date-area" class="date-bar">
                 <button id="current-focus-date" class="date-text" onclick="openCalendar()"><span id="date-label"></span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -36,6 +45,10 @@
         <main>
             <section id="section-home" class="tab-content active" aria-label="하루">
                 <p id="selected-holiday" class="selected-holiday" hidden></p>
+                <section id="login-card" class="card login-card" hidden>
+                    <div><h2>로그인이 필요해요</h2><p class="note">로그인하면 다른 기기와 기록이 이어져요. 지금 적는 내용은 이 기기에 저장돼요.</p></div>
+                    <button class="btn-main" onclick="signIn()">Google로 로그인</button>
+                </section>
                 <button id="anniv-card" class="card anniv-card" onclick="openAnnivList()" hidden></button>
                 <section class="card" aria-labelledby="expense-label">
                     <div class="hero">
@@ -54,7 +67,6 @@
                         <button type="submit">추가</button>
                     </form>
                 </section>
-                <button class="card msg-card" onclick="editDailyMsg()" aria-label="한마디 수정"><span class="label">오늘의 한마디</span><span id="daily-msg-text"></span></button>
             </section>
 
             <section id="section-memo" class="tab-content" aria-label="메모">
@@ -81,6 +93,9 @@
             <section id="section-settings" class="tab-content" aria-label="설정">
                 <section class="card rows">
                     <div class="set-row"><span>동기화</span><span id="sync-status" class="set-value" role="status">연결 중...</span></div>
+                    <button class="set-row" id="btn-login" onclick="signIn()"><span>Google로 로그인</span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                    <div class="set-row" id="account-row" hidden><span class="account"><span>로그인 계정</span><small id="account-email"></small></span><button class="btn-text" onclick="signOutUser()">로그아웃</button></div>
+                    <div class="set-row" id="rules-row" hidden><span class="account"><span>보안 규칙</span><small>내 계정만 쓰도록 잠그는 문구</small></span><button class="btn-text" onclick="copyRules()">복사</button></div>
                     <button class="set-row" id="theme-toggle" role="switch"><span>어두운 화면</span><span class="switch"></span></button>
                 </section>
                 <section class="card rows">
@@ -92,7 +107,7 @@
                     <input type="file" id="backup-file" accept=".json,application/json" hidden onchange="importBackup(this)">
                 </section>
                 <section class="card rows">
-                    <button class="set-row danger reset-btn" onclick="resetAllData()"><span>모든 데이터 삭제</span></button>
+                    <button class="set-row danger reset-btn" onclick="resetAllData()"><span class="account"><span>모든 데이터 삭제</span><small>기념일은 지우지 않아요</small></span></button>
                 </section>
             </section>
         </main>
@@ -201,6 +216,15 @@
         </form>
     </div>
 
+    <!-- 보안 규칙: 자동 복사가 안 되는 브라우저에서 직접 복사 -->
+    <div id="rules-modal" class="modal" role="dialog" aria-modal="true" aria-label="보안 규칙">
+        <div class="modal-content">
+            <div class="sheet-head"><h3>보안 규칙</h3><button type="button" class="btn-icon" onclick="hideModal('rules-modal')" aria-label="닫기"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+            <p class="note">아래 내용을 모두 복사해 Firebase 규칙 화면에 붙여넣으세요.</p>
+            <textarea id="rules-text" class="field" rows="7" readonly aria-label="보안 규칙"></textarea>
+        </div>
+    </div>
+
     <!-- 기념일 목록 -->
     <div id="anniv-list-modal" class="modal" role="dialog" aria-modal="true" aria-label="기념일">
         <div class="modal-content">
@@ -210,7 +234,18 @@
         </div>
     </div>
 
-    <!-- 메모 · 한마디 작성 -->
+    <!-- 나에게 하고 싶은 말 -->
+    <div id="say-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="say-title">
+        <form class="modal-content sheet-form" onsubmit="event.preventDefault(); saveSay()">
+            <div class="sheet-head"><h3 id="say-title">나에게 하고 싶은 말</h3><button type="button" class="btn-icon" onclick="hideModal('say-modal')" aria-label="닫기"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+            <label>불러줄 이름<input type="text" id="say-name" class="field" autocomplete="off" maxlength="12"></label>
+            <label>날마다 하나씩 보여줄 말 (한 줄에 하나)<textarea id="say-lines" class="field" rows="5" placeholder="예: 어제보다 한 뼘 더 웃는 하루 보내자&#10;비워두면 기분 좋은 말을 골라 보여드려요"></textarea></label>
+            <label><span id="say-day-label"></span><input type="text" id="say-day" class="field" autocomplete="off" maxlength="80" placeholder="비워두면 위의 말 중 하나가 나와요"></label>
+            <button type="submit" class="btn-main">저장하기</button>
+        </form>
+    </div>
+
+    <!-- 메모 작성 -->
     <div id="text-modal" class="modal" role="dialog" aria-modal="true" aria-label="글 작성">
         <form class="modal-content sheet-form" onsubmit="event.preventDefault(); saveText()">
             <div class="sheet-head"><h3 id="text-title"></h3><button type="button" class="btn-icon" onclick="hideModal('text-modal')" aria-label="닫기"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -468,7 +503,7 @@
                 setSyncStatus('✅ 동기화됨');
             } catch (error) {
                 console.error('데이터 동기화 실패:', error);
-                setSyncStatus('💾 기기에 저장됨 · 동기화 대기');
+                if (isDenied(error)) showDenied(); else setSyncStatus('💾 기기에 저장됨 · 동기화 대기');
             } finally { flushing = false; }
         }
         function connectFirebase() {
@@ -480,26 +515,94 @@
             try {
                 firebase.initializeApp(firebaseConfig);
                 dbRef = firebase.database().ref(SYNC_PATH);
-                dbRef.on('value', (snapshot) => {
-                    receivedRemote = true;
-                    if (Object.keys(pending).length) { flushPending(); return; }
-                    const data = snapshot.val();
-                    db = (data && data.db) || {};
-                    fixedAcc = asList(data && data.fixedAcc);
-                    fixedTodo = asList(data && data.fixedTodo);
-                    memos = asList(data && data.memos);
-                    normalizeDays();
-                    storeLocal();
-                    setSyncStatus('✅ 동기화됨');
-                    render();
-                }, (error) => {
-                    console.error('Firebase 연결 실패:', error);
-                    setSyncStatus('💾 기기에 저장됨 · 연결 오류');
+                if (!firebase.auth) { listenRemote(); return; } // 로그인 기능을 못 불러와도 이전처럼 연결
+                // 로그인 상태를 먼저 확인한 뒤 연결하고, 로그인이 바뀌면 다시 연결합니다.
+                firebase.auth().onAuthStateChanged((account) => {
+                    user = account;
+                    deniedRetries = 0;
+                    renderAccount();
+                    listenRemote();
                 });
             } catch (error) {
                 console.error('Firebase 초기화 실패:', error);
                 setSyncStatus('💾 기기에 저장됨 · 연결 오류');
             }
+        }
+        function onRemote(snapshot) {
+            receivedRemote = true;
+            loginNeeded = false;
+            deniedRetries = 0;
+            renderAccount();
+            if (Object.keys(pending).length) { flushPending(); return; }
+            const data = snapshot.val();
+            db = (data && data.db) || {};
+            fixedAcc = asList(data && data.fixedAcc);
+            fixedTodo = asList(data && data.fixedTodo);
+            memos = asList(data && data.memos);
+            normalizeDays();
+            storeLocal();
+            setSyncStatus('✅ 동기화됨');
+            render();
+        }
+        function listenRemote() {
+            dbRef.off('value', onRemote);
+            receivedRemote = false;
+            dbRef.on('value', onRemote, (error) => {
+                console.error('Firebase 연결 실패:', error);
+                receivedRemote = false;
+                if (!isDenied(error)) { setSyncStatus('💾 기기에 저장됨 · 연결 오류'); return; }
+                // 로그인 직후에는 인증이 늦게 전달될 수 있어 두 번까지 다시 시도합니다.
+                if (user && deniedRetries < 2) { deniedRetries++; setTimeout(listenRemote, 1500); return; }
+                showDenied();
+            });
+        }
+
+        // --- 로그인 ---
+        let user = null, loginNeeded = false, deniedRetries = 0;
+        const isDenied = (error) => /permission.denied/i.test(`${error && error.code} ${error && error.message}`);
+        function showDenied() {
+            receivedRemote = false;
+            loginNeeded = !user;
+            setSyncStatus(user ? '💾 허용된 계정이 아니에요' : '💾 로그인이 필요해요');
+            renderAccount();
+        }
+        function renderAccount() {
+            $('login-card').hidden = !loginNeeded || Boolean(user);
+            $('btn-login').hidden = Boolean(user);
+            $('account-row').hidden = $('rules-row').hidden = !user;
+            $('account-email').textContent = user ? user.email || user.displayName || '' : '';
+        }
+        function signIn() {
+            if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) { alert('이 앱 안에서는 Google 로그인이 막혀 있어요.\n크롬이나 사파리에서 열어 로그인해주세요.'); return; }
+            if (!dbRef || !window.firebase || !firebase.auth) { alert('아직 연결되지 않았어요. 인터넷을 확인하고 새로고침해주세요.'); return; }
+            const provider = new firebase.auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            firebase.auth().signInWithPopup(provider).then(() => toast('로그인했어요')).catch((error) => {
+                console.error('로그인 실패:', error);
+                const code = error && error.code;
+                if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+                alert({
+                    'auth/popup-blocked': '로그인 창이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 눌러주세요.',
+                    'auth/operation-not-allowed': 'Firebase에서 Google 로그인이 아직 꺼져 있어요.',
+                    'auth/configuration-not-found': 'Firebase에서 Google 로그인이 아직 꺼져 있어요.',
+                    'auth/unauthorized-domain': `Firebase의 승인된 도메인에 ${location.hostname} 을(를) 추가해주세요.`,
+                    'auth/network-request-failed': '인터넷 연결을 확인해주세요.'
+                }[code] || `로그인하지 못했어요. (${code || '알 수 없는 오류'})`);
+            });
+        }
+        function signOutUser() {
+            if (!confirm('로그아웃할까요?\n이 기기에 저장된 기록은 그대로 남아요.')) return;
+            firebase.auth().signOut().then(() => toast('로그아웃했어요'));
+        }
+        function rulesText() {
+            const mine = `auth != null && auth.uid === '${user.uid}'`;
+            return JSON.stringify({ rules: { '.read': mine, '.write': mine } }, null, 2);
+        }
+        function copyRules() {
+            const text = rulesText();
+            const showText = () => { $('rules-text').value = text; openModal('rules-modal', 'rules-text'); $('rules-text').select(); };
+            if (!navigator.clipboard) { showText(); return; }
+            navigator.clipboard.writeText(text).then(() => toast('보안 규칙을 복사했어요'), showText);
         }
 
         function ensureDay(dateStr) {
@@ -529,7 +632,7 @@
         }
         const seriesOf = (item) => item.series || item.id;
         function appliesOn(item, dateKey) {
-            if (item.kind === 'anniv') return false; // 기념일은 할 일이 아니라 따로 표시
+            if (item.kind === 'anniv' || item.kind === 'say') return false; // 기념일과 인사말은 할 일이 아니라 따로 표시
             if (dateKey < startOf(item) || (item.endDate && dateKey > item.endDate)) return false;
             const d = parseLocalDate(dateKey);
             if (item.fixedPeriod === 'weekday') return d.getDay() >= 1 && d.getDay() <= 5;
@@ -565,7 +668,7 @@
         }
 
         // --- 메모 기능 ---
-        let textTarget = null; // { type: 'memo', id } 또는 { type: 'msg', date }
+        let textTarget = null; // { type: 'memo', id }
         function openText(target, title, value, placeholder) {
             textTarget = target;
             $('text-title').textContent = title;
@@ -577,16 +680,11 @@
         function saveText() {
             const text = $('text-input').value.trim();
             const now = new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-            if (textTarget.type === 'msg') {
-                ensureDay(textTarget.date).msg = text;
-                save('day', textTarget.date);
-            } else {
-                if (!text) { $('text-input').focus(); return; }
-                const memo = memos.find(m => m.id === textTarget.id);
-                if (memo) { memo.text = text; memo.date = now + ' (수정됨)'; }
-                else { memos.unshift({ id: Date.now(), text, date: now }); $('memo-search').value = ''; }
-                save('memos');
-            }
+            if (!text) { $('text-input').focus(); return; }
+            const memo = memos.find(m => m.id === textTarget.id);
+            if (memo) { memo.text = text; memo.date = now + ' (수정됨)'; }
+            else { memos.unshift({ id: Date.now(), text, date: now }); $('memo-search').value = ''; }
+            save('memos');
             hideModal('text-modal');
             render();
             toast('저장했어요');
@@ -646,7 +744,7 @@
             $('current-focus-date').setAttribute('aria-label', `${dateLabel(selectedDate)}, 달력 열기`);
             $('btn-today').hidden = isToday;
             $('expense-label').textContent = isToday ? '오늘 쓴 돈' : '이 날 쓴 돈';
-            $('daily-msg-text').textContent = getEffectiveMsg(selectedDate) || '오늘의 한마디를 적어보세요';
+            renderHello();
             renderSelectedHoliday();
             renderAnnivCard();
             loadHolidays(focus.getFullYear());
@@ -686,10 +784,47 @@
             if (currentTab === 'report') renderReport();
         }
 
-        function getEffectiveMsg(dateStr) {
-            if (db[dateStr] && db[dateStr].msg) return db[dateStr].msg;
-            const pastDates = Object.keys(db).filter(d => d < dateStr && db[d].msg).sort().reverse();
-            return pastDates.length > 0 ? db[pastDates[0]].msg : '';
+        // --- 아침 인사: 내가 적은 말을 날마다 하나씩 보여줍니다 ---
+        const DEFAULT_SAYS = [
+            '오늘도 기분 좋은 하루가 될 거예요.', '천천히 가도 괜찮아요, 잘하고 있어요.', '작은 일 하나만 해내도 충분해요.', '오늘 만날 좋은 일을 기대해봐요.',
+            '웃는 얼굴로 시작해볼까요?', '어제의 나보다 오늘의 나를 응원해요.', '좋아하는 노래 한 곡으로 시작해요.', '나를 먼저 챙기는 하루 보내요.',
+            '숨 한번 크게 쉬고 시작해요.', '오늘의 나, 참 멋져요.', '서두르지 않아도 다 잘될 거예요.', '맛있는 거 하나는 꼭 챙겨 먹어요.'
+        ];
+        const saySetting = () => fixedTodo.find(x => x.kind === 'say');
+        function mySays() { // 따로 적은 말이 없으면 예전에 쓴 한마디를 이어서 씁니다.
+            const setting = saySetting();
+            if (setting) return asList(setting.lines);
+            return [...new Set(Object.keys(db).sort().reverse().map(key => (db[key].msg || '').trim().replace(/\s*\n\s*/g, ' ')).filter(Boolean))].slice(0, 10);
+        }
+        function renderHello() {
+            const today = toDateKey(new Date()), hour = new Date().getHours(), setting = saySetting();
+            const name = setting ? setting.name || '' : 'mjin', written = ((db[selectedDate] && db[selectedDate].msg) || '').trim();
+            const greeting = selectedDate < today ? '지난 하루를 돌아볼까요?' : selectedDate > today ? '다가올 하루를 준비해요.'
+                : hour < 5 ? '아직 깊은 밤이에요.' : hour < 11 ? '좋은 아침이에요.' : hour < 17 ? '좋은 오후예요.' : hour < 22 ? '좋은 저녁이에요.' : '오늘도 수고했어요.';
+            $('hello-line').innerHTML = `${name ? `<b>${esc(name)}</b> 님, ` : ''}${greeting}`;
+            const says = mySays().length ? mySays() : DEFAULT_SAYS;
+            $('hello-say').textContent = written || (selectedDate === today ? says[daysBetween('2026-01-01', today) % says.length] : '');
+        }
+        function openSay() {
+            const setting = saySetting();
+            $('say-name').value = setting ? setting.name || '' : 'mjin';
+            $('say-lines').value = mySays().join('\n');
+            $('say-day-label').textContent = selectedDate === toDateKey(new Date()) ? '오늘만 보여줄 말 (선택)' : `${dateLabel(selectedDate)}에만 보여줄 말 (선택)`;
+            $('say-day').value = ((db[selectedDate] && db[selectedDate].msg) || '').replace(/\s*\n\s*/g, ' ');
+            openModal('say-modal', 'say-lines');
+        }
+        function saveSay() {
+            let setting = saySetting();
+            // 이 기능이 없는 예전 화면에서 할 일로 보이지 않도록 이미 끝난 항목으로 저장합니다.
+            if (!setting) { setting = { id: Date.now(), kind: 'say', isFixed: true, fixedPeriod: 'say', time: '', text: '나에게 하고 싶은 말', startDate: '2000-01-01', endDate: '2000-01-01' }; fixedTodo.push(setting); }
+            setting.name = $('say-name').value.trim();
+            setting.lines = $('say-lines').value.split('\n').map(line => line.trim()).filter(Boolean);
+            save('fixedTodo');
+            const text = $('say-day').value.trim();
+            if (text !== ((db[selectedDate] && db[selectedDate].msg) || '')) { ensureDay(selectedDate).msg = text; save('day'); }
+            hideModal('say-modal');
+            render();
+            toast('저장했어요');
         }
 
         function getDayTodoCount(dateKey) {
@@ -1477,7 +1612,7 @@
                 if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
             document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'section-' + tab));
-            $('date-area').hidden = tab !== 'home';
+            $('date-area').hidden = $('hello').hidden = tab !== 'home';
             $('page-title').hidden = tab === 'home';
             $('page-title').textContent = { memo: '메모', report: '리포트', settings: '설정' }[tab] || '';
             $('btn-memo').hidden = tab !== 'memo';
@@ -1485,10 +1620,15 @@
             window.scrollTo(0, 0);
         }
         function resetAllData() {
-            const answer = prompt("모든 데이터가 삭제되며 되돌릴 수 없습니다. 먼저 백업해두는 것을 권해요.\n계속하려면 '삭제'라고 입력하세요.");
+            const kept = annivList();
+            const answer = prompt(`지출, 할 일, 약, 메모, 나에게 하는 말이 모두 삭제되며 되돌릴 수 없습니다.\n${kept.length ? `기념일 ${kept.length}개는 남겨둡니다.\n` : ''}먼저 백업해두는 것을 권해요.\n계속하려면 '삭제'라고 입력하세요.`);
             if (answer === null) return;
             if (answer.trim() !== '삭제') { alert('입력이 달라 삭제하지 않았어요.'); return; }
-            db = {}; fixedAcc = []; fixedTodo = []; memos = []; save();  render();
+            db = {}; fixedAcc = []; memos = [];
+            fixedTodo = annivList(); // 입력하는 사이 동기화됐을 수 있어 다시 읽습니다.
+            save();
+            render();
+            toast(fixedTodo.length ? `기념일 ${fixedTodo.length}개만 남기고 삭제했어요` : '모두 삭제했어요');
         }
 
         function getDayFixedTotal(dateStr) {
@@ -1587,6 +1727,7 @@
         });
 
         setInterval(() => {
+            renderHello(); // 시간대에 맞춰 인사 바꾸기
             const now = toDateKey(new Date());
             if (now !== realToday) {
                 // 오늘을 보고 있었다면 자정이 지난 뒤 새 날짜로 넘어갑니다.

@@ -100,8 +100,6 @@ main { padding: 0 16px; }
 .quick button { display: none; position: absolute; top: 2px; right: 2px; height: 44px; padding: 0 16px; font-weight: 700; }
 .quick.typing button { display: block; }
 .quick.typing input { padding-right: 64px; }
-.msg-card { display: block; width: 100%; text-align: left; }
-#daily-msg-text { display: block; margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* 메모 */
 #memo-search { margin-bottom: 12px; background: var(--card); }
@@ -274,3 +272,24 @@ textarea.field { resize: none; line-height: 1.5; }
 .ymd .field { min-width: 0; padding: 11px 8px; text-align: center; }
 .calendar-day .anniv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: #C72F66 !important; }
 .dark-mode .calendar-day .anniv { color: #FF8FB3 !important; }
+
+/* 로그인 */
+.login-card { display: flex; flex-direction: column; gap: 14px; }
+.account { min-width: 0; display: flex; flex-direction: column; }
+.account small { overflow-wrap: anywhere; }
+.set-row .btn-text { margin-right: -10px; flex-shrink: 0; color: var(--txt1); }
+
+/* 상단 인사 */
+.hello { padding: 10px 10px 8px 20px; }
+.brand { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 800; }
+.brand svg { width: 28px; height: 28px; }
+.brand .btn-text { margin-left: auto; font-size: 13px; font-weight: 500; }
+.hello-text { margin-top: 10px; padding-right: 10px; font-size: 20px; line-height: 1.45; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.hello-text > span { display: block; }
+.hello-text b { font-weight: 800; }
+#hello-say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+    .hello-text > span { animation: hello-in .5s ease-out both; }
+    .hello-text > span + span { animation-delay: .15s; }
+}
+@keyframes hello-in { from { opacity: 0; transform: translateY(8px); } }
